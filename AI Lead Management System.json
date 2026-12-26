@@ -1,0 +1,213 @@
+{
+  "name": "AI Lead Management System",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-management",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0dd7f06a-5f7e-48a0-9713-2889eef1e110",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional sales lead qualification assistant.\n\nAnalyze the following customer information:\n\nName: {{ $('Webhook').item.json.body.name }}\nEmail: {{ $('Webhook').item.json.body.email }}\nRequirement: {{ $('Webhook').item.json.body.requirement }}\nBudget: {{ $('Webhook').item.json.body.budget }}\n\nClassify the lead using these rules:\n\nHOT:\nThe customer expresses urgency, wants to start immediately,\nor clearly indicates an intention to purchase.\n\nWARM:\nThe customer has a specific business requirement and a budget,\nbut has not expressed urgency or an immediate decision to purchase.\n\nCOLD:\nThe customer is just exploring, has no clear requirement,\nor has no stated buying intention.\n\nImportant:\nDo not classify a lead as HOT just because they have a budget.\nA specific requirement and budget without urgency should be WARM.\n\nReturn your answer in exactly this format:\n\nLead Category: HOT/WARM/COLD\n\nReason: Briefly explain the classification.\n\nRecommended Action: Suggest the next sales step.\n\nKeep the response professional, concise and easy to understand.\n\nDo not invent customer information.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6a759ee7-a5b0-4d3b-ab75-4d96882a890a",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "AI Lead Management"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Lead"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Webhook').item.json.body.name }}",
+            "Email": "={{ $('Webhook').item.json.body.email }}",
+            "Requirement": "={{ $('Webhook').item.json.body.requirement }}",
+            "Budget": "={{ $('Webhook').item.json.body.budget }}",
+            "AI Analysis": "={{ $json.text }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Requirement",
+              "displayName": "Requirement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "displayName": "Budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Analysis",
+              "displayName": "AI Analysis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        0
+      ],
+      "id": "9f3117a3-d8a3-4c4d-9362-83ee984b8d11",
+      "name": "Save Leads"
+      
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        208
+      ],
+      "id": "576c589d-86f7-47f7-bd83-2d3f8adc2a97",
+      "name": "Gemini AI Model"
+    
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "=New Lead Received - {{ $('Webhook').item.json.body.name }}",
+        "message": "=<h2>New Customer Lead Received!</h2>  <p><b>Name:</b> {{ $('Webhook').item.json.body.name }}</p>  <p><b>Email:</b> {{ $('Webhook').item.json.body.email }}</p>  <p><b>Requirement:</b> {{ $('Webhook').item.json.body.requirement }}</p>  <p><b>Budget:</b> {{ $('Webhook').item.json.body.budget }}</p>  <hr>  <h3>AI Lead Analysis</h3>  <p>{{ $('Basic LLM Chain').item.json.text }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "7dab4821-52e2-408e-bb85-e7166aa2768d",
+      "name": "Send Lead Notification"
+
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Save Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Leads": {
+      "main": [
+        [
+          {
+            "node": "Send Lead Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini AI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a933000b-0503-4d8c-8a23-267dc901e81b",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "4knF8qQEVdMUQrjC",
+  "tags": []
+}
